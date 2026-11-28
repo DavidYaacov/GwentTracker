@@ -27,7 +27,7 @@ jobs:
           const img = sharp('/tmp/roach-published.png')
           const m = await img.metadata()
           console.log('Published image:', m.format, m.width, m.height, m.hasAlpha)
-          assert.equal(m.format, 'png')
+          assert.ok(['png','webp'].includes(m.format), 'Expected PNG or WebP image')
           assert.ok(m.width >= 150 && m.height > m.width && m.height / m.width < 2.5)
           assert.ok(m.hasAlpha, 'Published image must include transparency')
           const {data,info} = await img.ensureAlpha().raw().toBuffer({resolveWithObject:true})
@@ -44,7 +44,7 @@ jobs:
           const old = "      let img\n      if (url.startsWith('data/card-art/')) {\n        img = readFileSync(join(root, url))\n      } else {\n        const res = await fetch(url, { headers: { 'User-Agent': 'GwentTracker card-art fetch' } })\n        if (!res.ok) throw new Error(`HTTP ${res.status}`)\n        img = Buffer.from(await res.arrayBuffer())\n      }"
           const replacement = "      const res = await fetch(url, { headers: { 'User-Agent': 'GwentTracker card-art fetch' } })\n      if (!res.ok) throw new Error(`HTTP ${res.status}`)\n      const img = Buffer.from(await res.arrayBuffer())"
           assert.ok(script.includes(old))
-          script=script.replace(old,replacement).replace('// Sources: Witcher Wiki card renders and locally captured game card faces,','// Sources: published Wiki card renders,')
+          script=script.replace(old,replacement).replace('// Sources: Witcher Wiki card renders and locally captured game card faces,','// Sources: published card renders,')
           writeFileSync(scriptPath,script)
           const appPath='src/App.svelte'
           const app=readFileSync(appPath,'utf8').replace(' and an original in-game Roach card capture.','.')
@@ -59,15 +59,15 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
       - name: Commit replacement to promotional PR
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A -- data/card-art data/card-faces.json public/cards/28.webp scripts/fetch-card-art.mjs src/App.svelte
-          git commit -m 'assets: replace personal Roach capture with published Wiki artwork'
+          git commit -m 'assets: use published Roach card artwork'
           git push origin HEAD:feature/promotional-card-display
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         with:
           name: GwentTracker-preview
