@@ -1,26 +1,38 @@
-name: Validate hero variant previews
+name: Fetch and validate alternate card artwork
 on:
   push:
     branches: [fix/validate-roach-hero-card-aliases]
-  workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: a2cd4cf5538602a81176142e1e339f8dd890058e
+          ref: feature/promotional-card-display
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Fetch alternate artwork using the existing card-art script
+        run: npm run card-art
+      - name: Verify local image assets
+        run: |
+          node --input-type=module -e "import sharp from 'sharp'; for(const id of [26,27]) { const m=await sharp('public/cards/'+id+'.webp').metadata(); if(m.format!=='webp'||!m.width||!m.height)throw Error('Invalid image '+id); console.log(id,m.width,m.height) }"
       - run: npm run check
       - run: npm test
       - run: npm run build
-
+      - name: Commit verified image assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/cards/26.webp public/cards/27.webp
+          if ! git diff --cached --quiet; then
+            git commit -m "assets: bundle Witcher Wiki alternate hero card faces"
+            git push origin HEAD:feature/promotional-card-display
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: GwentTracker-preview
