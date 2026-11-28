@@ -1,4 +1,4 @@
-name: Validate compact promotional card
+name: Validate compact Reward chips
 on:
   push:
     branches: [fix/validate-roach-hero-card-aliases]
@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: feature/promotional-card-display
+          ref: e130b5244f311efc4c0a1e974ab08cc95fee6c8b
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -24,15 +24,6 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
-      - name: Commit verified image assets
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/cards/26.webp public/cards/27.webp public/cards/28.webp
-          if ! git diff --cached --quiet; then
-            git commit -m "assets: bundle Roach artwork"
-            git push origin HEAD:feature/promotional-card-display
-          fi
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
