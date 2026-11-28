@@ -1,4 +1,4 @@
-name: Fetch and validate alternate card artwork
+name: Validate compact promotional card
 on:
   push:
     branches: [fix/validate-roach-hero-card-aliases]
@@ -20,17 +20,19 @@ jobs:
         run: npm run card-art
       - name: Verify local image assets
         run: |
-          node --input-type=module -e "import sharp from 'sharp'; for(const id of [26,27]) { const m=await sharp('public/cards/'+id+'.webp').metadata(); if(m.format!=='webp'||!m.width||!m.height)throw Error('Invalid image '+id); console.log(id,m.width,m.height) }"
+          node --input-type=module -e "import sharp from 'sharp'; for(const id of [26,27,28]) { const m=await sharp('public/cards/'+id+'.webp').metadata(); if(m.format!=='webp'||!m.width||!m.height)throw Error('Invalid image '+id); console.log(id,m.width,m.height) }"
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
       - name: Commit verified image assets
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/cards/26.webp public/cards/27.webp
+          git add public/cards/26.webp public/cards/27.webp public/cards/28.webp
           if ! git diff --cached --quiet; then
-            git commit -m "assets: bundle Witcher Wiki alternate hero card faces"
+            git commit -m "assets: bundle Roach artwork"
             git push origin HEAD:feature/promotional-card-display
           fi
       - uses: actions/upload-artifact@v4
