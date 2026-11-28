@@ -1,23 +1,31 @@
-name: Validate compact Reward chips
+name: Validate original Roach card artwork
 on:
   push:
     branches: [fix/validate-roach-hero-card-aliases]
 permissions:
-  contents: write
+  contents: read
 jobs:
   validate:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e130b5244f311efc4c0a1e974ab08cc95fee6c8b
+          ref: 5cc74d091e06cf01665514cdd59bbf2e7ae92e4e
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Fetch alternate artwork using the existing card-art script
-        run: npm run card-art
+      - name: Verify exact original assets and offline regeneration
+        run: |
+          echo 'b3ac7e21ee08591e2f634b541140078368651b947437b5d2af083f8c660d13b0  public/cards/28.webp' | sha256sum -c -
+          echo 'c01df646a72b4b0d31cc8a2638f84307daae044ba1e48e0ac9dec02d810ea1c4  data/card-art/28.png' | sha256sum -c -
+          cp public/cards/28.webp /tmp/roach-approved.webp
+          rm public/cards/28.webp
+          npm run card-art
+          node --input-type=module -e "import sharp from 'sharp'; const m=await sharp('public/cards/28.webp').metadata(); if(m.width!==280||m.height!==531||!m.hasAlpha) throw Error('Regeneration failed'); console.log(m.width,m.height,m.hasAlpha)"
+          cp /tmp/roach-approved.webp public/cards/28.webp
+          git diff --exit-code -- public/cards/28.webp
       - name: Verify local image assets
         run: |
           node --input-type=module -e "import sharp from 'sharp'; for(const id of [26,27,28]) { const m=await sharp('public/cards/'+id+'.webp').metadata(); if(m.format!=='webp'||!m.width||!m.height)throw Error('Invalid image '+id); console.log(id,m.width,m.height) }"
