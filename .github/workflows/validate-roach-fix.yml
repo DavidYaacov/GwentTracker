@@ -1,4 +1,4 @@
-name: Validate promotional card display
+name: Validate hero variant previews
 on:
   push:
     branches: [fix/validate-roach-hero-card-aliases]
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: dcacb62bdde310f3ebabad476204645b4f699c27
+          ref: a2cd4cf5538602a81176142e1e339f8dd890058e
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -20,3 +20,8 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GwentTracker-preview
+          path: dist/
