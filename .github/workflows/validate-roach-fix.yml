@@ -6,7 +6,7 @@ permissions:
   contents: write
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,8 +24,6 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
       - name: Commit verified image assets
         run: |
           git config user.name "github-actions[bot]"
@@ -35,6 +33,8 @@ jobs:
             git commit -m "assets: bundle Roach artwork"
             git push origin HEAD:feature/promotional-card-display
           fi
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         with:
           name: GwentTracker-preview
