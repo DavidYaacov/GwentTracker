@@ -1,4 +1,4 @@
-name: Validate Roach hero aliases
+name: Validate promotional card display
 on:
   push:
     branches: [fix/validate-roach-hero-card-aliases]
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 8a54d711cc37e364d34ba940435ab164441b0392
+          ref: dcacb62bdde310f3ebabad476204645b4f699c27
       - uses: actions/setup-node@v4
         with:
           node-version: 22
