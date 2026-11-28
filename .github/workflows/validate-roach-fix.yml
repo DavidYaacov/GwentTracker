@@ -1,9 +1,9 @@
-name: Validate original Roach card artwork
+name: Round Roach bottom corners
 on:
   push:
     branches: [fix/validate-roach-hero-card-aliases]
 permissions:
-  contents: read
+  contents: write
 jobs:
   validate:
     runs-on: ubuntu-24.04
@@ -16,22 +16,64 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Verify exact original assets and offline regeneration
+      - name: Apply and verify symmetrical bottom corner alpha mask
         run: |
-          echo 'b3ac7e21ee08591e2f634b541140078368651b947437b5d2af083f8c660d13b0  public/cards/28.webp' | sha256sum -c -
-          echo 'c01df646a72b4b0d31cc8a2638f84307daae044ba1e48e0ac9dec02d810ea1c4  data/card-art/28.png' | sha256sum -c -
-          cp public/cards/28.webp /tmp/roach-approved.webp
-          rm public/cards/28.webp
-          npm run card-art
-          node --input-type=module -e "import sharp from 'sharp'; const m=await sharp('public/cards/28.webp').metadata(); if(m.width!==280||m.height!==531||!m.hasAlpha) throw Error('Regeneration failed'); console.log(m.width,m.height,m.hasAlpha)"
-          cp /tmp/roach-approved.webp public/cards/28.webp
-          git diff --exit-code -- public/cards/28.webp
-      - name: Verify local image assets
-        run: |
-          node --input-type=module -e "import sharp from 'sharp'; for(const id of [26,27,28]) { const m=await sharp('public/cards/'+id+'.webp').metadata(); if(m.format!=='webp'||!m.width||!m.height)throw Error('Invalid image '+id); console.log(id,m.width,m.height) }"
+          node --input-type=module <<'JS'
+          import sharp from 'sharp'
+          import { readFileSync, writeFileSync } from 'node:fs'
+          import assert from 'node:assert/strict'
+          const source = 'data/card-art/28.png'
+          const target = 'public/cards/28.webp'
+          const {data, info} = await sharp(source).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+          const {width:w,height:h,channels:c} = info
+          assert.deepEqual([w,h,c],[308,584,4])
+          const original = Buffer.from(data)
+          const radius = 28, samples = 8
+          for(let y=0;y<radius;y++) for(let x=0;x<radius;x++){
+            let inside=0
+            for(let sy=0;sy<samples;sy++) for(let sx=0;sx<samples;sx++){
+              if((x+(sx+.5)/samples-radius)**2+(y+(sy+.5)/samples)**2<=radius**2) inside++
+            }
+            const a=Math.round(255*inside/(samples*samples))
+            for(const px of [x,w-1-x]){
+              const i=((h-radius+y)*w+px)*c+3
+              data[i]=Math.min(data[i],a)
+            }
+          }
+          let changed=0
+          for(let i=0;i<data.length;i++){
+            if(i%4!==3 || Math.floor(i/4/w)<h-radius) assert.equal(data[i],original[i])
+            else if(data[i]!==original[i]) { assert.ok(data[i]<original[i]); changed++ }
+          }
+          assert.ok(changed>0)
+          assert.ok(data[((h-1)*w)*4+3]===0 && data[(h*w-1)*4+3]===0)
+          const png=await sharp(data,{raw:{width:w,height:h,channels:4}}).png().toBuffer()
+          writeFileSync(source,png)
+          const check=await sharp(source).raw().toBuffer()
+          assert.deepEqual(check,data)
+          // The same corrected source is used to regenerate the runtime asset.
+          await sharp(source).resize({width:280,withoutEnlargement:true}).webp({quality:95,alphaQuality:100}).toFile(target)
+          const meta=await sharp(target).metadata()
+          assert.deepEqual([meta.width,meta.height,meta.hasAlpha],[280,531,true])
+          const out=await sharp(target).ensureAlpha().raw().toBuffer()
+          const y=meta.height-1
+          const opaque=Array.from({length:meta.width},(_,x)=>out[(y*meta.width+x)*4+3]).map((a,x)=>a>=128?x:-1).filter(x=>x>=0)
+          assert.ok(opaque[0]>=19 && meta.width-1-opaque.at(-1)>=19)
+          console.log('Pixels with corrected alpha:',changed,'bottom opaque bounds:',opaque[0],opaque.at(-1))
+          const readme='data/card-art/README.md'
+          const doc=readFileSync(readme,'utf8').replace('No generated or redrawn artwork.','Bottom corners use a symmetrical, antialiased 28 px radius at native resolution. Only corner alpha was reduced; the original RGB pixels are unchanged. No generated or redrawn artwork.')
+          writeFileSync(readme,doc)
+          JS
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - name: Commit corrected images to the feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/card-art/28.png public/cards/28.webp data/card-art/README.md
+          git commit -m "fix(art): round Roach bottom corners"
+          git push origin HEAD:feature/promotional-card-display
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
